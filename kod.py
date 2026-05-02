@@ -1,3 +1,4 @@
+
 import json
 from telegram import (
     Update,
@@ -48,7 +49,6 @@ def save_movies(data):
         json.dump(data, f)
 
 movies = load_movies()
-
 user_state = {}
 users = set()
 
@@ -65,15 +65,30 @@ def get_menu(user_id):
 
     return ReplyKeyboardMarkup(buttons, resize_keyboard=True)
 
+# =========================
+# SUB MENU
+# =========================
 
 def sub_menu():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📢 Kanallarga o‘tish", callback_data="go_sub")],
+        [InlineKeyboardButton("📢 Kanal 1", callback_data="join_1")],
+        [InlineKeyboardButton("📢 Kanal 2", callback_data="join_2")],
+        [InlineKeyboardButton("📢 Kanal 3", callback_data="join_3")],
+        [InlineKeyboardButton("📢 Kinorix (Kanal 4)", url="https://t.me/kinorix_uz")],
         [InlineKeyboardButton("✅ Obuna bo‘ldim", callback_data="check_sub")]
     ])
 
+TEXT_SUB = """
+❗ Botdan foydalanish uchun quyidagi kanallarga obuna bo‘ling:
+
+📌 Kanal 1, 2, 3 — join request yuboring  
+📌 Kanal 4 — oddiy kirib OBUNA bo‘ling  
+
+Keyin “Obuna bo‘ldim” tugmasini bosing.
+"""
+
 # =========================
-# SUB CHECK
+# CHECK SUB
 # =========================
 
 async def check_subscriptions(user_id, bot):
@@ -83,10 +98,8 @@ async def check_subscriptions(user_id, bot):
     for channel in all_channels:
         try:
             member = await bot.get_chat_member(channel, user_id)
-
             if member.status not in ["member", "administrator", "creator"]:
                 return False
-
         except:
             return False
 
@@ -102,17 +115,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if user_id not in users:
         users.add(user_id)
-
-        await context.bot.send_message(
-            ADMIN_ID,
-            f"🆕 Yangi user: {user_id}"
-        )
+        await context.bot.send_message(ADMIN_ID, f"🆕 User: {user_id}")
 
     if not await check_subscriptions(user_id, context.bot):
-        await update.message.reply_text(
-            "❗ Botdan foydalanish uchun kanallarga obuna bo‘ling",
-            reply_markup=sub_menu()
-        )
+        await update.message.reply_text(TEXT_SUB, reply_markup=sub_menu())
         return
 
     await update.message.reply_text(
@@ -121,37 +127,43 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 # =========================
-# CALLBACK BUTTONS
+# BUTTONS
 # =========================
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     query = update.callback_query
-    user_id = query.from_user.id
-
     await query.answer()
 
-    if query.data == "go_sub":
+    user_id = query.from_user.id
 
-        text = "🔒 Join request yuborish uchun linklar:\n\n"
+    # JOIN REQUESTS
+    if query.data == "join_1":
+        link = await context.bot.create_chat_invite_link(
+            PRIVATE_CHANNELS[0],
+            creates_join_request=True
+        )
+        await query.message.reply_text(link.invite_link)
 
-        for ch in PRIVATE_CHANNELS:
-            link = await context.bot.create_chat_invite_link(
-                chat_id=ch,
-                creates_join_request=True
-            )
-            text += f"{link.invite_link}\n"
+    if query.data == "join_2":
+        link = await context.bot.create_chat_invite_link(
+            PRIVATE_CHANNELS[1],
+            creates_join_request=True
+        )
+        await query.message.reply_text(link.invite_link)
 
-        text += f"\n📢 Public kanal: https://t.me/{PUBLIC_CHANNEL.replace('@','')}"
+    if query.data == "join_3":
+        link = await context.bot.create_chat_invite_link(
+            PRIVATE_CHANNELS[2],
+            creates_join_request=True
+        )
+        await query.message.reply_text(link.invite_link)
 
-        await query.message.reply_text(text)
-        return
-
+    # CHECK SUB
     if query.data == "check_sub":
-
         if await check_subscriptions(user_id, context.bot):
             await query.message.reply_text("✅ Obuna tasdiqlandi")
-            await query.message.reply_text("🎬 Kino kodini kiriting:", reply_markup=get_menu(user_id))
+            await query.message.reply_text("🎬 Kino kodini kiriting:")
         else:
             await query.message.reply_text("❌ Hali ham obuna emassiz", reply_markup=sub_menu())
 
@@ -165,30 +177,27 @@ async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = update.message.text
 
     if not await check_subscriptions(user_id, context.bot):
-        await update.message.reply_text(
-            "❗ Avval kanallarga obuna bo‘ling",
-            reply_markup=sub_menu()
-        )
+        await update.message.reply_text(TEXT_SUB, reply_markup=sub_menu())
         return
 
-    # ADMIN PANEL
+    # ADMIN
     if user_id == ADMIN_ID:
 
         if text == "➕ Kino qo‘shish":
             user_state[user_id] = "code"
-            await update.message.reply_text("🎬 Kino kodini kiriting:")
+            await update.message.reply_text("🎬 Kod kiriting:")
             return
 
         if text == "📊 Statistika":
             await update.message.reply_text(
-                f"📊 Statistika\n\n👥 Users: {len(users)}\n🎬 Kinolar: {len(movies)}"
+                f"📊 Statistika\n👥 {len(users)}\n🎬 {len(movies)}"
             )
             return
 
         if user_state.get(user_id) == "code":
             context.user_data["code"] = text
             user_state[user_id] = "video"
-            await update.message.reply_text("🎥 Endi video yuboring")
+            await update.message.reply_text("🎥 Video yuboring")
             return
 
     # USER MOVIE
@@ -223,7 +232,7 @@ async def video_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     user_state[user_id] = None
 
-    await update.message.reply_text(f"✅ Kino qo‘shildi: {code}")
+    await update.message.reply_text(f"✅ Qo‘shildi: {code}")
 
 # =========================
 # RUN
@@ -233,9 +242,8 @@ app = ApplicationBuilder().token(TOKEN).build()
 
 app.add_handler(CommandHandler("start", start))
 app.add_handler(CallbackQueryHandler(button_handler))
-
-app.add_handler(MessageHandler(filters.VIDEO | filters.Document.VIDEO, video_handler))
 app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle))
+app.add_handler(MessageHandler(filters.VIDEO | filters.Document.VIDEO, video_handler))
 
 print("Bot ishlayapti...")
 app.run_polling()
