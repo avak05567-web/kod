@@ -81,12 +81,6 @@ def sub_menu():
 TEXT_SUB = """
 ❗ Botdan foydalanish uchun quyidagi kanallarga obuna bo‘ling:
 
-📌 Kanal 1, 2, 3 — join request yuboring  
-📌 Kanal 4 — oddiy kirib OBUNA bo‘ling  
-
-Keyin “Obuna bo‘ldim” tugmasini bosing.
-"""
-
 # =========================
 # CHECK SUB
 # =========================
